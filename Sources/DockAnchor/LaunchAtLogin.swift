@@ -2,8 +2,7 @@ import Foundation
 import ServiceManagement
 
 /// Wraps SMAppService for registering the app as a login item.
-/// Registration is reliable only when the .app lives in a stable location
-/// (e.g. /Applications or ~/Applications).
+/// Registration is reliable only when the .app lives in /Applications.
 enum LaunchAtLogin {
 
     static var isEnabled: Bool {

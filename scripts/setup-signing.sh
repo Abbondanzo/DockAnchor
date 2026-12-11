@@ -38,12 +38,22 @@ openssl req -x509 -newkey rsa:2048 -nodes \
 	-keyout "$WORK/key.pem" -out "$WORK/cert.pem" -days 3650 \
 	-config "$WORK/openssl.cnf" -extensions v3
 
-# -legacy is required so macOS's Security framework can read the PKCS#12
-# (OpenSSL 3's default MAC/cipher is rejected by `security import`). A non-empty
-# passphrase is also more reliable than an empty one for macOS import.
+# OpenSSL 3's default PKCS#12 MAC/cipher is rejected by macOS's `security import`,
+# so pass -legacy when supported. Stock macOS ships LibreSSL, which already uses
+# compatible defaults and rejects -legacy. A non-empty passphrase is also more
+# reliable than an empty one for macOS import.
 P12_PASS="dockanchor"
-openssl pkcs12 -export -legacy -inkey "$WORK/key.pem" -in "$WORK/cert.pem" \
-	-out "$WORK/identity.p12" -passout "pass:$P12_PASS"
+PKCS12_ARGS=(-export)
+if [[ "$(openssl pkcs12 -help 2>&1 || true)" == *"-legacy"* ]]; then
+	PKCS12_ARGS+=(-legacy)
+fi
+PKCS12_ARGS+=(
+	-inkey "$WORK/key.pem"
+	-in "$WORK/cert.pem"
+	-out "$WORK/identity.p12"
+	-passout "pass:$P12_PASS"
+)
+openssl pkcs12 "${PKCS12_ARGS[@]}"
 
 echo "==> Importing identity into login keychain..."
 security import "$WORK/identity.p12" -k "$KEYCHAIN" -P "$P12_PASS" \
