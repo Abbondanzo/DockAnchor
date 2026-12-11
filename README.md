@@ -48,19 +48,25 @@ bash scripts/setup-signing.sh
 # Build the .app bundle into dist/
 bash scripts/build-app.sh
 
-# Install and run
+# Always install to /Applications (replacing any prior copy) before launching
+rm -rf /Applications/DockAnchor.app
 cp -R dist/DockAnchor.app /Applications/
 open /Applications/DockAnchor.app
 ```
 
-Move the app to `/Applications` (or `~/Applications`) before enabling Launch at Login so
-it registers against a stable path.
+Or pass `--install` to build, replace `/Applications/DockAnchor.app`, and launch in one
+step (`bash scripts/build-app.sh --install`).
+
+Always install DockAnchor to `/Applications` (not `~/Applications` or `dist/`) before
+launching it. First launch automatically registers Launch at Login against the path it
+was opened from.
 
 ### Stable signing
 
 `scripts/setup-signing.sh` creates a self-signed code-signing identity
 (`DockAnchor Self-Signed`) in your login keychain, and `build-app.sh` uses it
-automatically. This gives every build the same signature.
+automatically. This gives every build the same signature. It works with both stock macOS
+LibreSSL and Homebrew OpenSSL 3.
 
 macOS ties Accessibility grants to an app's signing identity. Plain ad-hoc signing
 produces a new identity on every build, so macOS keeps forgetting the permission. A
@@ -93,6 +99,8 @@ Everything lives in the menu-bar item:
 | Problem | Solution |
 | --- | --- |
 | Still says "Needs Permission" after toggling it on | The Accessibility list has a stale entry from an earlier build with a different signature. Quit the app, run `tccutil reset Accessibility com.abbo.dockanchor`, reopen it, and toggle permission on again. The stable signing identity (above) prevents this from recurring. If multiple "DockAnchor" rows show in the list, remove them all with the "-" button before re-granting. |
+| `cp: /Applications/DockAnchor.app: Operation not permitted` or `_LSOpenURLsWithCompletionHandler() failed with error -54` | A sandboxed shell (such as a sandboxed coding agent) is blocking writes to `/Applications` or LaunchServices (`open`). Do not fall back to `~/Applications` or run the app binary directly inside the sandbox. Run the copy and `open` steps outside the sandbox (or temporarily disable the sandbox for install): `rm -rf /Applications/DockAnchor.app && cp -R dist/DockAnchor.app /Applications/ && open /Applications/DockAnchor.app`. |
+| Updating an existing install | Quit DockAnchor (`pkill -x DockAnchor` or via the menu bar), replace `/Applications/DockAnchor.app`, and reopen it (or run `bash scripts/build-app.sh --install`). With `DockAnchor Self-Signed` in your login keychain, macOS keeps the Accessibility grant across rebuilds. |
 | App icon looks generic in Finder | macOS caches app icons aggressively. It usually refreshes after the app is moved to `/Applications` and reopened. |
 
 ## Configuration notes
@@ -114,7 +122,7 @@ Sources/DockAnchor/
   Permissions.swift   Accessibility check / prompt
   LaunchAtLogin.swift SMAppService login-item wrapper
 scripts/
-  build-app.sh        Build + assemble the .app + code sign
+  build-app.sh        Build + assemble the .app + code sign (+ optional --install)
   setup-signing.sh    Create the stable self-signed identity (one-time)
   generate-icon.swift Render the app icon artwork
   generate-icon.sh    Build Resources/AppIcon.icns from the renderer
